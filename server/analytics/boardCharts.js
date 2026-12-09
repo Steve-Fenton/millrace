@@ -2,7 +2,7 @@ import { resolveCardSwimlaneIndex } from "../../assets/js/ini/swimlaneResolve.js
 import { columnIsDone } from "../../assets/js/models/boardModel.js";
 import { loadBoardColumnAndSwimlaneDefsForSlug } from "../board/model.js";
 import { gatherOpenBoardRows } from "./cardRows/openBoard.js";
-import { medianSample } from "./cycleTime.js";
+import { cardRef, medianSample } from "./cycleTime.js";
 import { MS_PER_DAY, parseIsoMs, utcDayStartMs } from "./time.js";
 
 /**
@@ -102,10 +102,13 @@ function formatAgeBinLabel(lo, hi) {
  * @param {string} slug
  */
 export async function buildCardAgeDistribution(slug) {
+  const { columns: columnDefs } = await loadBoardColumnAndSwimlaneDefsForSlug(slug);
   const rows = await gatherOpenBoardRows(slug);
   const todayMs = utcDayStartMs(Date.now());
   /** @type {number[]} */
   const ages = [];
+  /** @type {{ card: string, title: string, boardSlug?: string, columnIndex: number, ageDays: number }[]} */
+  const cards = [];
 
   for (const row of rows) {
     const createdMs = parseIsoMs(row.created);
@@ -113,7 +116,17 @@ export async function buildCardAgeDistribution(slug) {
     const ageDays = (todayMs - utcDayStartMs(createdMs)) / MS_PER_DAY;
     if (!Number.isFinite(ageDays) || ageDays < 0) continue;
     ages.push(ageDays);
+    cards.push({ ...cardRef(row), columnIndex: Number(row.columnIndex), ageDays });
   }
+
+  // Open (not Done) columns in board order, for the work item ageing chart.
+  const columns = [...columnDefs]
+    .filter((col) => !columnIsDone(col))
+    .sort((a, b) => a.index - b.index)
+    .map((col) => ({
+      index: col.index,
+      label: String(col.title ?? "").trim() || `Column ${col.index}`,
+    }));
 
   if (ages.length === 0) {
     return {
@@ -121,6 +134,8 @@ export async function buildCardAgeDistribution(slug) {
       binWidthDays: 7,
       medianDays: null,
       count: 0,
+      cards,
+      columns,
     };
   }
 
@@ -144,5 +159,7 @@ export async function buildCardAgeDistribution(slug) {
     binWidthDays,
     medianDays: medianSample(ages),
     count: ages.length,
+    cards,
+    columns,
   };
 }

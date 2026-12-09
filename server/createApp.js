@@ -9,6 +9,7 @@ import { registerFlowRoutes } from "./routes/flowRoutes.js";
 import { registerGitRoutes } from "./routes/gitRoutes.js";
 import { registerLocalUserRoutes } from "./routes/localUserRoutes.js";
 import { registerNpmUpdateRoutes } from "./routes/npmUpdateRoutes.js";
+import { registerVendorRoutes } from "./routes/vendorRoutes.js";
 
 export function createApp() {
   const app = express();
@@ -20,6 +21,7 @@ export function createApp() {
   registerCardRoutes(app);
   registerGitRoutes(app);
   registerLocalUserRoutes(app);
+  registerVendorRoutes(app);
 
   /** User project (tasks/, optional files); then packaged UI if not present there. */
   app.use((req, res, next) => express.static(dataRoot())(req, res, next));

@@ -173,6 +173,19 @@ Completions over time (charts).
 | `boardSlug` | no | Defaults to `board` |
 | `granularity` | no | `daily`, `weekly` (default), or `monthly` |
 
+## Arrival buckets
+
+`/api/arrival-buckets`
+
+### `GET` arrival buckets
+
+Cards created per period (open, closed and archived), for arrivals vs. completions. Same bucket rules as completion buckets; only periods with at least one card.
+
+| Query | Required | Notes |
+| --- | --- | --- |
+| `boardSlug` | no | Defaults to `board` |
+| `granularity` | no | `daily`, `weekly` (default), or `monthly` |
+
 ## Completions by swimlane
 
 `/api/completion-swimlane-stack`
@@ -192,7 +205,7 @@ Completions stacked by swimlane.
 
 ### `GET` cycle time
 
-Cycle-time scatter data.
+Cycle-time scatter data. Each point carries `card` (the card id), `title`, `source` (`board` or `archive`) and, on aggregate boards, `boardSlug` (the board that stores the card).
 
 | Query | Required | Notes |
 | --- | --- | --- |
@@ -230,7 +243,7 @@ Cumulative-flow chart from column snapshots.
 
 ### `GET` card age distribution
 
-Histogram of open-card age.
+Histogram of open-card age. Also returns `cards` (each open card's `card` id, `title`, `columnIndex` and `ageDays`, plus `boardSlug` on aggregate boards) and `columns` (the open columns in board order), for the work item ageing chart.
 
 | Query | Required | Notes |
 | --- | --- | --- |

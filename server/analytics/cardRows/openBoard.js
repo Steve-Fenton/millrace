@@ -97,6 +97,8 @@ async function gatherPhysicalOpenBoardRows(slug) {
     seen.add(filename);
     rows.push({
       filename,
+      id: parsed.id,
+      title: parsed.title,
       columnIndex: resolveCardColumnIndex(parsed.column, columnsDef),
       swimlane: parsed.swimlane,
       created: parsed.created,

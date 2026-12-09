@@ -238,6 +238,8 @@ function buildModel(initialModel, colRows, swimRows, userRows, sourceSlugs) {
     columns,
     swimlanes,
     users,
+    // Chart markers are edited on the Charts tab; keep them.
+    ...(initialModel.markers?.length ? { markers: initialModel.markers } : {}),
     sources,
   };
 }

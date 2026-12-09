@@ -52,6 +52,22 @@ export function buildCycleTimePeriodStats(points) {
 }
 
 /**
+ * Which card a chart mark stands for, so the page can link to it: the card id
+ * (file name without `.ini`), its title, and for aggregate boards the board
+ * that stores it.
+ * @param {{ filename?: string, id?: string, title?: string, sourceBoardSlug?: string }} row
+ */
+export function cardRef(row) {
+  const card = String(row.filename ?? row.id ?? "")
+    .trim()
+    .replace(/\.ini$/i, "");
+  const ref = { card, title: String(row.title ?? "").trim() };
+  return row.sourceBoardSlug
+    ? { ...ref, boardSlug: String(row.sourceBoardSlug) }
+    : ref;
+}
+
+/**
  * Per-card cycle length (closed − created) in days.
  * Scatter x uses actual `closed`; `periodStats` group by UTC close bucket.
  * @param {string} slug
@@ -59,7 +75,7 @@ export function buildCycleTimePeriodStats(points) {
  */
 export async function buildCycleTimeScatter(slug, granularity) {
   const rows = await gatherCompletedAndArchiveRows(slug);
-  /** @type {{ closed: string, bucket: string, d: number }[]} */
+  /** @type {{ closed: string, bucket: string, d: number, card: string, title: string, source: string, boardSlug?: string }[]} */
   const points = [];
   for (const row of rows) {
     const closedMs = parseIsoMs(row.closed);
@@ -73,6 +89,8 @@ export async function buildCycleTimeScatter(slug, granularity) {
       closed: new Date(closedMs).toISOString(),
       bucket: new Date(bucketMs).toISOString(),
       d,
+      ...cardRef(row),
+      source: String(row.source ?? "board"),
     });
   }
   const values = points.map((p) => p.d);
