@@ -436,3 +436,35 @@ Feature: Board model from INI and UI helpers
       """
       The board must have exactly one column marked Done. These 2 are marked: Column 5, Column 7.
       """
+
+  Scenario: chart markers parse in date order, skipping ones without a valid date or label
+    Given board definition INI text:
+      """
+      [board]
+      name = Demo
+
+      [columns.1]
+      title = Done
+      type = done
+
+      [markers.1]
+      date = 2026-11-20
+      label = Team change
+
+      [markers.2]
+      date = 2026-11-02
+      label = v2 release
+
+      [markers.3]
+      date = next week
+      label = Not a date
+
+      [markers.4]
+      date = 2026-12-01
+
+      """
+    When I parse the board definition INI
+    Then the board model JSON should be:
+      """
+      {"board":{"name":"Demo"},"columns":[{"index":1,"title":"Done","type":"done","isDone":true}],"swimlanes":[],"users":[],"markers":[{"index":2,"date":"2026-11-02","label":"v2 release"},{"index":1,"date":"2026-11-20","label":"Team change"}]}
+      """

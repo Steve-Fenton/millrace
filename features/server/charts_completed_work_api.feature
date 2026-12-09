@@ -31,6 +31,22 @@ Feature: Charts and completed-work APIs
     And the last JSON field "periodStats" should have array length at least 1
     And the last JSON field "medianDays" should equal number 5
 
+  Scenario: cycle time points say which card they stand for
+    When I fetch JSON from "/api/cycle-time-scatter?boardSlug=test"
+    Then the response status should be 200
+    And the first cycle scatter point should link to card "FLOW-chart-done" titled "Chart Done Card"
+
+  Scenario: arrival buckets count every created card, open or closed
+    When I fetch JSON from "/api/arrival-buckets?boardSlug=test&granularity=daily"
+    Then the response status should be 200
+    And the last JSON field "granularity" should be "daily"
+    And the bucket counts in the last response should sum to 3
+
+  Scenario: arrival buckets default to weekly granularity
+    When I fetch JSON from "/api/arrival-buckets?boardSlug=test"
+    Then the response status should be 200
+    And the last JSON field "granularity" should be "weekly"
+
   Scenario: completion buckets default to weekly granularity
     When I fetch JSON from "/api/completion-buckets?boardSlug=test"
     Then the response status should be 200
@@ -63,6 +79,8 @@ Feature: Charts and completed-work APIs
     Then the response status should be 200
     And the last JSON field "bins" should have array length at least 1
     And the last JSON field "count" should equal number 2
+    And the last JSON field "columns" should have array length at least 1
+    And the open card ages should include "FLOW-chart-open-a" in column 1
 
   Scenario: completed cards filters by mine email
     When I fetch JSON from "/api/completed-cards?boardSlug=test&of=mine&me=charts@example.com&page=1&limit=10"
