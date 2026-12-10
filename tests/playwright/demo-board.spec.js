@@ -9,6 +9,9 @@ const CHART_EXPAND_SHOTS = [
     file: "demo-chart-expand-completions.png", 
     title: "Completions" 
   },{
+    file: "demo-chart-expand-arrivals.png",
+    title: "Arrivals vs. completions",
+  },{
     file: "demo-chart-expand-swimlane.png",
     title: "Completions by swimlane",
   },{
@@ -18,11 +21,20 @@ const CHART_EXPAND_SHOTS = [
     file: "demo-chart-expand-cycle-time.png",
     title: "Cycle time (created → closed)",
   },{
+    file: "demo-chart-expand-cycle-time-distribution.png",
+    title: "Cycle time distribution",
+  },{
+    file: "demo-chart-expand-work-item-ageing.png",
+    title: "Work item ageing",
+  },{
     file: "demo-chart-expand-column-stack.png",
     title: "Open cards by column",
   },{
     file: "demo-chart-expand-card-age.png",
     title: "Age of open cards",
+  },{
+    file: "demo-chart-expand-forecast.png",
+    title: "Forecast",
   },
 ];
 
