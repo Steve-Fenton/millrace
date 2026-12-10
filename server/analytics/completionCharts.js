@@ -1,6 +1,7 @@
 import { resolveCardSwimlaneIndex } from "../../assets/js/ini/swimlaneResolve.js";
 import { loadBoardColumnAndSwimlaneDefsForSlug } from "../board/model.js";
 import { gatherCompletedAndArchiveRows } from "./cardRows/completedArchive.js";
+import { gatherOpenBoardRows } from "./cardRows/openBoard.js";
 import { bucketStartMsForGranularity, parseIsoMs } from "./time.js";
 
 /**
@@ -88,4 +89,34 @@ export async function aggregateCompletionSwimlaneStack(slug, granularity) {
   });
 
   return { series, buckets };
+}
+
+/**
+ * Cards created per UTC bucket (open, closed and archived), the arrivals side
+ * of arrivals vs. completions. Same bucket rules as completions; only buckets
+ * with at least one card.
+ * @param {string} slug
+ * @param {"daily" | "weekly" | "monthly"} granularity
+ */
+export async function aggregateArrivalBuckets(slug, granularity) {
+  const [open, closed] = await Promise.all([
+    gatherOpenBoardRows(slug),
+    gatherCompletedAndArchiveRows(slug),
+  ]);
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @type {Map<number, number>} */
+  const counts = new Map();
+  for (const row of [...open, ...closed]) {
+    const key = `${row.sourceBoardSlug ?? ""}/${row.filename ?? row.id ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const createdMs = parseIsoMs(row.created);
+    if (createdMs == null) continue;
+    const k = bucketStartMsForGranularity(createdMs, granularity);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return [...counts.keys()]
+    .sort((a, b) => a - b)
+    .map((t) => ({ t: new Date(t).toISOString(), n: counts.get(t) ?? 0 }));
 }

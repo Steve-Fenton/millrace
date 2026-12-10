@@ -55,7 +55,10 @@ export function columnIsDone(col) {
  * @typedef {{ index: number, email: string, name: string, active?: boolean }} BoardUserDef
  * @typedef {{ index: number, slug: string }} AggregateSourceDef
  * @typedef {{ name?: string, slug?: string, kind?: string }} BoardMeta
- * @typedef {{ board: BoardMeta, columns: ColumnDef[], swimlanes: SwimlaneDef[], users: BoardUserDef[], sources?: AggregateSourceDef[] }} BoardModel
+ * @typedef {{ index: number, date: string, label: string }} ChartMarkerDef
+ *   a dated event (a release, a team change) drawn on the Charts tab's time charts;
+ *   `date` is `YYYY-MM-DD` (UTC)
+ * @typedef {{ board: BoardMeta, columns: ColumnDef[], swimlanes: SwimlaneDef[], users: BoardUserDef[], sources?: AggregateSourceDef[], markers?: ChartMarkerDef[] }} BoardModel
  */
 
 /**
@@ -246,8 +249,19 @@ export function sectionsToBoardModel(sections) {
   const users = [];
   /** @type {AggregateSourceDef[]} */
   const sources = [];
+  /** @type {ChartMarkerDef[]} */
+  const markers = [];
 
   for (const name of Object.keys(sections)) {
+    const mk = name.match(/^markers\.(\d+)$/);
+    if (mk) {
+      const date = String(sections[name].date ?? "").trim();
+      const label = String(sections[name].label ?? "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && label) {
+        markers.push({ index: Number(mk[1]), date, label });
+      }
+      continue;
+    }
     const src = name.match(/^sources\.(\d+)$/);
     if (src) {
       const idx = Number(src[1]);
@@ -337,6 +351,9 @@ export function sectionsToBoardModel(sections) {
   /** @type {BoardModel} */
   const out = { board, columns, swimlanes, users };
   if (sources.length > 0) out.sources = sources;
+  if (markers.length > 0) {
+    out.markers = markers.sort((a, b) => a.date.localeCompare(b.date) || a.index - b.index);
+  }
   return out;
 }
 

@@ -2,7 +2,11 @@ import fs from "fs/promises";
 import { boardOwnerEmailsForFilter, parseBoardIni } from "../../assets/js/models/boardModel.js";
 import { resolveCardSwimlaneIndex } from "../../assets/js/ini/swimlaneResolve.js";
 import { aggregateColumnSwimlaneStack, buildCardAgeDistribution } from "../analytics/boardCharts.js";
-import { aggregateCompletionBuckets, aggregateCompletionSwimlaneStack } from "../analytics/completionCharts.js";
+import {
+  aggregateArrivalBuckets,
+  aggregateCompletionBuckets,
+  aggregateCompletionSwimlaneStack,
+} from "../analytics/completionCharts.js";
 import { buildCycleTimeScatter } from "../analytics/cycleTime.js";
 import { completedClosedInWhenRange, parseCompletedWhenFilter } from "../analytics/time.js";
 import {
@@ -203,6 +207,26 @@ app.get("/api/completion-buckets", async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ message: "Failed to load completion buckets." });
+  }
+});
+
+/**
+ * Query: boardSlug, granularity=daily|weekly|monthly (default weekly).
+ * Cards created per UTC bucket (open, closed and archived), for arrivals vs.
+ * completions. Same bucket rules as `/api/completion-buckets`.
+ */
+app.get("/api/arrival-buckets", async (req, res) => {
+  try {
+    const slug = sanitizeSegment(String(req.query.boardSlug ?? "board"));
+    const gRaw = String(req.query.granularity ?? "weekly").toLowerCase();
+    let granularity = "weekly";
+    if (gRaw === "monthly") granularity = "monthly";
+    else if (gRaw === "daily") granularity = "daily";
+    const buckets = await aggregateArrivalBuckets(slug, granularity);
+    res.json({ boardSlug: slug, granularity, buckets });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ message: "Failed to load arrival buckets." });
   }
 });
 

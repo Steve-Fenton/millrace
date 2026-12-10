@@ -225,3 +225,27 @@ Feature: Board model to tasks INI format
 
       ; Swimlanes split the board horizontally (e.g. by team or stream).
       """
+
+  Scenario: chart markers are written in date order and renumbered
+    Given a board model:
+      """
+      {"board":{"slug":"demo"},"markers":[{"index":4,"date":"2026-11-20","label":"Team change"},{"index":1,"date":"2026-11-02","label":"v2\nrelease"}]}
+      """
+    When I serialize the board model to tasks INI
+    Then the INI output should be:
+      """
+      [board]
+      slug = demo
+
+      ; Columns appear in list order by section index (columns.1, columns.2, …).
+      ; Swimlanes split the board horizontally (e.g. by team or stream).
+      ; Markers label dated events (releases, team changes) on the Charts tab.
+      [markers.1]
+      date = 2026-11-02
+      label = v2 release
+
+      [markers.2]
+      date = 2026-11-20
+      label = Team change
+
+      """

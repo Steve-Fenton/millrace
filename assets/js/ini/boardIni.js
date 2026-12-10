@@ -70,6 +70,19 @@ export function serializeBoardIniFromModel(model) {
     lines.push("");
   }
 
+  const markers = [...(model.markers ?? [])].sort(
+    (a, b) => String(a.date).localeCompare(String(b.date)) || a.index - b.index
+  );
+  if (markers.length > 0) {
+    lines.push("; Markers label dated events (releases, team changes) on the Charts tab.");
+    markers.forEach((m, i) => {
+      lines.push(`[markers.${i + 1}]`);
+      lines.push(`date = ${String(m.date).trim()}`);
+      lines.push(`label = ${String(m.label).replace(/[\r\n]+/g, " ").trim()}`);
+      lines.push("");
+    });
+  }
+
   if (isAggregateBoard(model)) {
     return lines.join("\n").replace(/\n+$/, "\n");
   }
