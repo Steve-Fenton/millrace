@@ -262,6 +262,8 @@ test.describe("doc screenshots", () => {
   });
 
   test("demo board — charts page full page", async ({ page }) => {
+    /** Half as wide again as the other shots (1280 → 1920), so more charts sit side by side. */
+    await page.setViewportSize({ width: 1920, height: 800 });
     /** Pin "Group by" to Weekly so screenshots are deterministic regardless of saved profile. */
     await page.goto("/charts/?g=weekly");
     await page.waitForSelector(".charts-shell", { timeout: 30_000 });
@@ -278,6 +280,17 @@ test.describe("doc screenshots", () => {
         return box?.height ?? 0;
       })
       .toBeGreaterThan(40);
+
+    /** Every chart must be on the page and drawn at the wider size before the shot. */
+    await expect(page.locator("section.charts-chart-card")).toHaveCount(
+      CHART_EXPAND_SHOTS.length
+    );
+    for (const { title } of CHART_EXPAND_SHOTS) {
+      const card = page.locator("section.charts-chart-card").filter({
+        has: page.getByRole("heading", { level: 2, name: title, exact: true }),
+      });
+      await expect(card.locator(".charts-svg-wrap--tile svg").first()).toBeVisible();
+    }
 
     const out = path.join(
       process.cwd(),
