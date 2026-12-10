@@ -1,6 +1,8 @@
 /**
  * Reset `tasks/demo/` cards from `scripts/demo-board-template/`.
- * Clears `tasks/demo/archive/` so stale archived copies do not duplicate template cards.
+ * Clears `tasks/demo/archive/`, then fills it from `demo-board-template/archive/`:
+ * completed cards from the six weeks before the board's own history, so the
+ * Charts tab's forecast has enough weeks of completions to draw.
  * Replaces `tasks/demo/snapshots.json` with dated WIP history for cumulative flow charts.
  *
  * Shifts `created`, `closed`, and `next_action_date` so offsets from the
@@ -21,6 +23,7 @@ import { fileURLToPath } from "url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const templateDir = path.join(root, "scripts", "demo-board-template");
+const archiveTemplateDir = path.join(templateDir, "archive");
 const snapshotsTemplatePath = path.join(
   root,
   "scripts",
@@ -147,6 +150,7 @@ const runMs = localStartOfDayMs(runDay);
 const deltaMs = runMs - referenceMs;
 
 const templates = listCardInis(templateDir);
+const archiveTemplates = listCardInis(archiveTemplateDir);
 if (!templates.length) {
   console.error(
     `reset-demo-board: no templates in ${path.relative(root, templateDir)}`
@@ -158,7 +162,7 @@ const existing = listCardInis(demoDir);
 const runLabel = formatLocalYmd(runDay);
 
 console.log(
-  `reset-demo-board: reference ${REFERENCE_YMD} → run day ${runLabel} (${deltaMs >= 0 ? "+" : ""}${Math.round(deltaMs / 86400000)} days), ${templates.length} cards`
+  `reset-demo-board: reference ${REFERENCE_YMD} → run day ${runLabel} (${deltaMs >= 0 ? "+" : ""}${Math.round(deltaMs / 86400000)} days), ${templates.length} cards, ${archiveTemplates.length} archived`
 );
 
 if (dryRun) {
@@ -166,9 +170,13 @@ if (dryRun) {
     const text = readFileSync(path.join(templateDir, name), "utf8");
     shiftCardIniDates(text, deltaMs);
   }
+  for (const name of archiveTemplates) {
+    const text = readFileSync(path.join(archiveTemplateDir, name), "utf8");
+    shiftCardIniDates(text, deltaMs);
+  }
   const snapshotRows = JSON.parse(readFileSync(snapshotsTemplatePath, "utf8"));
   console.log(
-    `reset-demo-board: dry run — would write ${templates.length} cards and ${snapshotRows.length} demo snapshot(s)`
+    `reset-demo-board: dry run — would write ${templates.length} cards, ${archiveTemplates.length} archived cards and ${snapshotRows.length} demo snapshot(s)`
   );
   process.exit(0);
 }
@@ -190,9 +198,19 @@ for (const name of templates) {
   writeFileSync(path.join(demoDir, name), out, "utf8");
 }
 
+if (archiveTemplates.length) mkdirSync(demoArchiveDir, { recursive: true });
+for (const name of archiveTemplates) {
+  const text = readFileSync(path.join(archiveTemplateDir, name), "utf8");
+  const out = shiftCardIniDates(text, deltaMs);
+  writeFileSync(path.join(demoArchiveDir, name), out, "utf8");
+}
+
 const snapshotCount = resetDemoSnapshots(deltaMs);
 
 console.log(`reset-demo-board: wrote ${templates.length} cards to tasks/demo/`);
+console.log(
+  `reset-demo-board: wrote ${archiveTemplates.length} archived card(s) to tasks/demo/archive/`
+);
 console.log(
   `reset-demo-board: wrote ${snapshotCount} snapshot(s) for demo in tasks/demo/snapshots.json`
 );

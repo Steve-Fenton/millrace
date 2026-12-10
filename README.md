@@ -38,6 +38,7 @@ This lives within the `scripts` folder.
   - Sets dates to be relative to now for easier testing
 - `demo-board-template/`
   - Contains a set of INI files
+  - `archive/` holds six weeks of earlier completed cards, restored to `tasks/demo/archive/`, so the Charts tab has enough history to draw the forecast
 - `demo-board-snapshots-template.json`
   - Snapshot seed data restored with the demo board
 
