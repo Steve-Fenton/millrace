@@ -73,5 +73,20 @@
         "count": 3
       }
     ]
+  },
+  {
+    "date": "2026-12-10",
+    "columns": [
+      {
+        "name": "To Do",
+        "type": "options",
+        "count": 23
+      },
+      {
+        "name": "Doing",
+        "type": "in_progress",
+        "count": 3
+      }
+    ]
   }
 ]
