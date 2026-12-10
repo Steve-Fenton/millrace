@@ -12,6 +12,13 @@ When("I request the script {string}", async function (scriptPath) {
   this.scriptStatus = res.status;
   this.scriptContentType = res.headers["content-type"] ?? "";
   this.scriptText = res.body;
+  this.scriptCacheControl = res.headers["cache-control"] ?? "";
+  this.scriptEtag = res.headers.etag ?? "";
+});
+
+Then("the script should be revalidated on each load", function () {
+  assert.match(this.scriptCacheControl, /max-age=0\b/);
+  assert.ok(this.scriptEtag, "expected an ETag so revalidation can return 304");
 });
 
 Then("the script response status should be {int}", function (status) {

@@ -462,6 +462,10 @@ Feature: Board model from INI and UI helpers
       [markers.4]
       date = 2026-12-01
 
+      [markers.5]
+      date = 2026-02-31
+      label = No such day
+
       """
     When I parse the board definition INI
     Then the board model JSON should be:

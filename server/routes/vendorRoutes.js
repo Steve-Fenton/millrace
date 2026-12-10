@@ -25,7 +25,11 @@ export function registerVendorRoutes(app) {
       res.type("application/javascript");
       // pnpm keeps packages under node_modules/.pnpm; these are fixed
       // paths, not user input, so the dot folder is safe to serve from.
-      res.sendFile(file, { maxAge: "1d", dotfiles: "allow" });
+      //
+      // The URLs carry no version, so browsers must check back each load
+      // (a cheap 304 via the ETag) or they would keep an old Plot for a day
+      // after an upgrade.
+      res.sendFile(file, { maxAge: 0, etag: true, dotfiles: "allow" });
     });
   }
 }

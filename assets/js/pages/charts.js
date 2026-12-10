@@ -1,7 +1,7 @@
 import { createFlowNavMenu } from "../ui/menu.js";
 import { createMillraceBrandMark } from "../ui/brandMark.js";
 import { setFlowDocumentTitle } from "../ui/documentTitle.js";
-import { parseBoardIni } from "../models/boardModel.js";
+import { isCalendarDate, parseBoardIni } from "../models/boardModel.js";
 import { enrichAggregateBoardModel } from "../models/aggregateBoard.js";
 import {
   fetchBoardIni,
@@ -2050,10 +2050,25 @@ function createMarkersPanel(model, storageSlug) {
   error.setAttribute("role", "alert");
   error.hidden = true;
 
+  // Each save reads the board file, changes it and writes it back, so a
+  // second save started before the first finishes would overwrite it. Allow
+  // one at a time, and disable the panel's controls while it runs.
+  let saving = false;
+  /** @param {boolean} busy */
+  const setBusy = (busy) => {
+    saving = busy;
+    wrap.classList.toggle("charts-markers--saving", busy);
+    wrap.setAttribute("aria-busy", String(busy));
+    for (const el of wrap.querySelectorAll("button, input")) {
+      /** @type {HTMLButtonElement | HTMLInputElement} */ (el).disabled = busy;
+    }
+  };
+
   /** @param {(markers: ChartMarker[]) => ChartMarker[]} change */
   const save = async (change) => {
+    if (saving) return;
     error.hidden = true;
-    wrap.classList.add("charts-markers--saving");
+    setBusy(true);
     try {
       const current = parseBoardIni(await fetchBoardIni(storageSlug));
       const next = change(current.markers ?? []).map((m, i) => ({ ...m, index: i + 1 }));
@@ -2068,7 +2083,7 @@ function createMarkersPanel(model, storageSlug) {
       error.textContent = `Could not save markers: ${e instanceof Error ? e.message : String(e)}`;
       error.hidden = false;
     } finally {
-      wrap.classList.remove("charts-markers--saving");
+      setBusy(false);
     }
   };
 
@@ -2086,7 +2101,11 @@ function createMarkersPanel(model, storageSlug) {
     remove.title = "Remove marker";
     remove.textContent = "×";
     remove.addEventListener("click", () => {
-      void save((all) => all.filter((x) => !(x.date === m.date && x.label === m.label)));
+      // Remove one marker only, even if another has the same date and label.
+      void save((all) => {
+        const at = all.findIndex((x) => x.date === m.date && x.label === m.label);
+        return at < 0 ? all : all.filter((_, i) => i !== at);
+      });
     });
     li.append(text, remove);
     list.append(li);
@@ -2115,7 +2134,7 @@ function createMarkersPanel(model, storageSlug) {
     e.preventDefault();
     const d = date.value;
     const l = label.value.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !l) return;
+    if (!isCalendarDate(d) || !l) return;
     void save((all) => [...all, { index: 0, date: d, label: l }]);
   });
 

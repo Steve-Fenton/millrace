@@ -50,6 +50,17 @@ export function columnIsDone(col) {
 }
 
 /**
+ * A `YYYY-MM-DD` date that exists on the calendar. `Date.parse` alone lets
+ * days like `2026-02-31` through (as 3 March), so check it round-trips.
+ * @param {string} value
+ */
+export function isCalendarDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+
+/**
  * @typedef {{ index: number, title: string, type: ColumnType, isDone?: boolean, wipLimit?: number }} ColumnDef
  * @typedef {{ index: number, title: string }} SwimlaneDef
  * @typedef {{ index: number, email: string, name: string, active?: boolean }} BoardUserDef
@@ -257,7 +268,7 @@ export function sectionsToBoardModel(sections) {
     if (mk) {
       const date = String(sections[name].date ?? "").trim();
       const label = String(sections[name].label ?? "").trim();
-      if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && label) {
+      if (isCalendarDate(date) && label) {
         markers.push({ index: Number(mk[1]), date, label });
       }
       continue;

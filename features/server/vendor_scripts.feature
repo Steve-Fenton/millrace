@@ -16,3 +16,7 @@ Feature: Chart library scripts
     Then the script response status should be 200
     And the script should be served as JavaScript
     And the script should start with "// https://d3js.org v7"
+
+  Scenario: browsers check for a newer script on each load
+    When I request the script "/vendor/plot.umd.min.js"
+    Then the script should be revalidated on each load
