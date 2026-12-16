@@ -1,3 +1,48 @@
+import { TZDate } from "@date-fns/tz";
+import {
+  addMonths,
+  addWeeks,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  subMonths,
+  subWeeks,
+} from "date-fns";
+
+/** Time zone used when a request names none, or names one that does not exist. */
+export const DEFAULT_TIME_ZONE = "UTC";
+
+/**
+ * An IANA time zone name the runtime knows (such as `Europe/London`), or
+ * {@link DEFAULT_TIME_ZONE}. The browser sends its own zone so periods like
+ * "this week" start at the visitor's local midnight.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function resolveTimeZone(raw) {
+  const name = String(raw ?? "").trim();
+  if (!name || name.length > 64) return DEFAULT_TIME_ZONE;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: name }).resolvedOptions().timeZone;
+  } catch {
+    return DEFAULT_TIME_ZONE;
+  }
+}
+
+/**
+ * Start of the week `offset` weeks from the one containing `ms` (negative
+ * for earlier weeks), at local midnight in `timeZone`. A week is not always
+ * seven days of milliseconds: the one with a clock change is an hour short
+ * or long.
+ * @param {number} ms
+ * @param {number} offset
+ * @param {string} [timeZone]
+ */
+export function weekStartMs(ms, offset, timeZone = DEFAULT_TIME_ZONE) {
+  const start = startOfWeek(new TZDate(ms, timeZone), { weekStartsOn: 1 });
+  return addWeeks(start, offset).getTime();
+}
+
 export function parseIsoMs(raw) {
   const t = raw && String(raw).trim();
   if (!t) return null;
@@ -5,37 +50,18 @@ export function parseIsoMs(raw) {
   return Number.isFinite(ms) ? ms : null;
 }
 
-export function utcDayBucketMs(ms) {
-  const d = new Date(ms);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-}
-
-export function utcMonthBucketMs(ms) {
-  const d = new Date(ms);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
-}
-
-/** Monday 00:00 UTC of the calendar week containing `ms`. */
-export function utcWeekBucketStartMs(ms) {
-  const d = new Date(ms);
-  const utcMidnight = Date.UTC(
-    d.getUTCFullYear(),
-    d.getUTCMonth(),
-    d.getUTCDate()
-  );
-  const dow = d.getUTCDay();
-  const delta = dow === 0 ? 6 : dow - 1;
-  return utcMidnight - delta * 86400000;
-}
-
 /**
+ * Start of the day, week (Monday) or month containing `ms`, at local
+ * midnight in `timeZone`, as epoch ms.
  * @param {number} ms
  * @param {"daily" | "weekly" | "monthly"} granularity
+ * @param {string} [timeZone]
  */
-export function bucketStartMsForGranularity(ms, granularity) {
-  if (granularity === "weekly") return utcWeekBucketStartMs(ms);
-  if (granularity === "monthly") return utcMonthBucketMs(ms);
-  return utcDayBucketMs(ms);
+export function bucketStartMsForGranularity(ms, granularity, timeZone = DEFAULT_TIME_ZONE) {
+  const d = new TZDate(ms, timeZone);
+  if (granularity === "weekly") return startOfWeek(d, { weekStartsOn: 1 }).getTime();
+  if (granularity === "monthly") return startOfMonth(d).getTime();
+  return startOfDay(d).getTime();
 }
 
 /** @typedef {"all" | "this_week" | "this_month" | "last_week" | "last_month"} CompletedWhenFilter */
@@ -57,56 +83,47 @@ export function parseCompletedWhenFilter(raw) {
 }
 
 /**
- * UTC `[startMs, endMs)` for filtering completed cards by `closed` (ISO week = Monday).
+ * `[startMs, endMs)` for filtering completed cards by `closed`, with weeks
+ * starting Monday and every boundary at local midnight in `timeZone`.
  * @param {Exclude<CompletedWhenFilter, "all">} when
  * @param {number} nowMs
+ * @param {string} [timeZone]
  * @returns {{ startMs: number, endMs: number }}
  */
-export function completedWhenRangeBoundsMs(when, nowMs) {
-  const weekStart = utcWeekBucketStartMs(nowMs);
-  const monthStart = utcMonthBucketMs(nowMs);
+export function completedWhenRangeBoundsMs(when, nowMs, timeZone = DEFAULT_TIME_ZONE) {
+  const now = new TZDate(nowMs, timeZone);
+  const week = startOfWeek(now, { weekStartsOn: 1 });
+  const month = startOfMonth(now);
   switch (when) {
     case "this_week":
-      return { startMs: weekStart, endMs: weekStart + 7 * 86400000 };
+      return { startMs: week.getTime(), endMs: addWeeks(week, 1).getTime() };
     case "last_week":
-      return { startMs: weekStart - 7 * 86400000, endMs: weekStart };
-    case "this_month": {
-      const d = new Date(monthStart);
-      const y = d.getUTCFullYear();
-      const m = d.getUTCMonth();
-      const nextMonthStart =
-        m === 11 ? Date.UTC(y + 1, 0, 1) : Date.UTC(y, m + 1, 1);
-      return { startMs: monthStart, endMs: nextMonthStart };
-    }
-    case "last_month": {
-      const prevStart = utcMonthBucketMs(monthStart - 1);
-      return { startMs: prevStart, endMs: monthStart };
-    }
+      return { startMs: subWeeks(week, 1).getTime(), endMs: week.getTime() };
+    case "this_month":
+      return { startMs: month.getTime(), endMs: addMonths(month, 1).getTime() };
+    case "last_month":
+      return { startMs: subMonths(month, 1).getTime(), endMs: month.getTime() };
     default:
       return { startMs: 0, endMs: Number.POSITIVE_INFINITY };
   }
 }
 
 /**
- * Whether a completed row's `closed` timestamp falls in the selected UTC period.
+ * Whether a completed row's `closed` timestamp falls in the selected period.
  * @param {string | undefined} closedIso
  * @param {CompletedWhenFilter} when
  * @param {number} [nowMs]
+ * @param {string} [timeZone]
  */
-export function completedClosedInWhenRange(closedIso, when, nowMs = Date.now()) {
+export function completedClosedInWhenRange(
+  closedIso,
+  when,
+  nowMs = Date.now(),
+  timeZone = DEFAULT_TIME_ZONE
+) {
   if (when === "all") return true;
   const closedMs = parseIsoMs(closedIso);
   if (closedMs == null) return false;
-  const { startMs, endMs } = completedWhenRangeBoundsMs(when, nowMs);
+  const { startMs, endMs } = completedWhenRangeBoundsMs(when, nowMs, timeZone);
   return closedMs >= startMs && closedMs < endMs;
 }
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/** @param {number} ms */
-export function utcDayStartMs(ms) {
-  const d = new Date(ms);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-}
-
-export { MS_PER_DAY };

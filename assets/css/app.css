@@ -1219,6 +1219,159 @@ dialog.git-conflict-dialog::backdrop {
   pointer-events: none;
 }
 
+/* Summary strip above the Completed table: one tile per figure. */
+.complete-summary {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  padding-block: 1rem 0;
+  padding-inline: 1.25rem;
+}
+
+.complete-summary__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--elevated);
+  position: relative;
+}
+
+.complete-summary__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  min-height: 1.5rem;
+  color: var(--text-muted);
+  font-size: var(--text-label);
+}
+
+.complete-summary__label .charts-info__tip {
+  top: 2rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  width: auto;
+  max-width: none;
+}
+
+/* Cycle time heading: sort button, then ⓘ, whose tip opens below. */
+.complete-table__th--info {
+  white-space: nowrap;
+}
+
+.complete-table__th--info .charts-info {
+  vertical-align: middle;
+  margin-inline-start: 0.15rem;
+}
+
+.complete-table__th--info .charts-info__btn {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.complete-table__th--info .charts-info__tip {
+  width: 18rem;
+  max-width: 18rem;
+  white-space: normal;
+  letter-spacing: normal;
+}
+
+.complete-summary__value {
+  color: var(--text);
+  font-size: var(--text-display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.complete-summary__spark-host {
+  min-width: 0;
+  height: 40px;
+  margin-block: 0.35rem 0.15rem;
+  position: relative;
+}
+
+.complete-summary__spark {
+  display: block;
+  overflow: visible;
+}
+
+/* Hover tip for a sparkline: under it, inside the tile, above the table. */
+.complete-summary__tip {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  z-index: 20;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-size: var(--text-label);
+  line-height: 1.4;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+/* Only the scatterplot gets a crosshair: there you aim at a dot, while on
+   the bar charts the nearest bar answers wherever you point. */
+.complete-summary__spark-host--points {
+  cursor: crosshair;
+}
+
+.complete-summary__ring {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.complete-summary__guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid var(--text-muted);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.complete-summary__detail {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+}
+
+/* Narrow screens: one compact row, so the table stays in view. */
+@media (max-width: 40rem) {
+  .complete-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  .complete-summary__tile {
+    padding: 0.5rem 0.6rem;
+  }
+
+  .complete-summary__value {
+    font-size: var(--text-title);
+  }
+
+  .complete-summary__detail {
+    display: none;
+  }
+}
+
 .complete-list-wrap {
   flex: 1;
   min-height: 0;
@@ -1255,6 +1408,77 @@ dialog.git-conflict-dialog::backdrop {
 
 .complete-table__th--num {
   text-align: right;
+}
+
+/* Keep a person's name on one line; the table scrolls sideways if needed. */
+.complete-table__td--owner {
+  white-space: nowrap;
+}
+
+/* Sortable column headers: the whole label is the button. */
+.complete-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.complete-table__th--num .complete-table__sort {
+  flex-direction: row-reverse;
+}
+
+.complete-table__sort:hover,
+.complete-table__sort--active {
+  color: var(--text);
+}
+
+.complete-table__sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.complete-table__sort-arrow {
+  font-size: 0.9em;
+  opacity: 0.45;
+}
+
+.complete-table__sort--active .complete-table__sort-arrow {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* Cycle time: the number, then a dot that is orange for the slowest 15%. */
+.complete-table__td--cycle {
+  white-space: nowrap;
+}
+
+.complete-cycle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.complete-cycle__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.complete-cycle__dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-solid);
+}
+
+.complete-cycle__dot--past {
+  background: var(--warning);
 }
 
 .complete-table__td {
@@ -1309,16 +1533,23 @@ dialog.git-conflict-dialog::backdrop {
 
 .complete-table__td--links {
   min-width: 8rem;
-  max-width: 18rem;
+  max-width: 13rem;
 }
 
+/* One link per line, each cut short with an ellipsis if it is long. */
 .complete-table__links {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.complete-table__links .column-card-link {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .complete-table__links .column-card-link {
@@ -1350,39 +1581,106 @@ dialog.git-conflict-dialog::backdrop {
   cursor: default;
 }
 
+/* Where a card was found. A borderless pill beside the title, so it reads as
+   a label, not a button. */
 .complete-source-badge {
   flex-shrink: 0;
   font-size: var(--text-micro);
   font-weight: 500;
+  line-height: 1.3;
   text-transform: none;
-  letter-spacing: -0.01em;
-  padding-block: 0.18rem;
-  padding-inline: 0.4rem;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-subtle);
+  letter-spacing: 0;
+  padding-block: 0.05rem;
+  padding-inline: 0.45rem;
+  border-radius: 999px;
+  border: 0;
   color: var(--text-muted);
-  background: var(--elevated);
+  background: var(--border-subtle);
+  cursor: default;
+  user-select: none;
+}
+
+.complete-table__title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.45rem;
+}
+
+/* The title keeps at least 7rem of its line; the tag wraps below it before
+   the title would break mid-word. */
+.complete-table__title-line .complete-table__title-text {
+  flex: 1 1 7rem;
+}
+
+/* An editable card's title opens its editor: a plain-text button that
+   underlines on hover, like a link. */
+.complete-table__title-btn {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.15em;
+  transition: color 0.12s ease, text-decoration-color 0.12s ease;
+}
+
+.complete-table__title-btn:hover,
+.complete-table__title-btn:focus-visible {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.complete-table__title-last {
+  white-space: nowrap;
+}
+
+.complete-table__title-edit-icon {
+  display: inline-block;
+  margin-left: 0.3em;
+  vertical-align: -0.1em;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.complete-table__row--editable:hover .complete-table__title-edit-icon,
+.complete-table__title-btn:focus-visible .complete-table__title-edit-icon {
+  opacity: 1;
+}
+
+.complete-table__title-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 2px;
 }
 
 .complete-source-badge--archive {
+  border: 0;
   color: var(--purple);
   border-color: var(--purple-medium);
   background: var(--purple-dim);
 }
 
 .complete-source-badge--cold {
+  border: 0;
   color: var(--blue-soft);
   border-color: var(--blue-soft-border);
   background: var(--blue-soft-dim);
 }
 
 .complete-source-badge--abandoned {
+  border: 0;
   color: var(--warning);
   border-color: color-mix(in srgb, var(--warning) 45%, transparent);
   background: color-mix(in srgb, var(--warning) 12%, transparent);
 }
 
 .complete-source-badge--in-flight {
+  border: 0;
   color: var(--accent);
   border-color: var(--accent-border);
   background: var(--accent-dim);
@@ -1628,7 +1926,8 @@ dialog.git-conflict-dialog::backdrop {
 }
 
 /* Text for screen readers only (chart summaries, table captions) */
-.charts-sr-only {
+.charts-sr-only,
+.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2678,18 +2977,6 @@ a.column-done-truncation-link:focus-visible {
 
 .column-card .flow-card-move-btn:hover,
 .column-card .flow-card-move-btn:focus-visible {
-  color: var(--accent);
-  background: var(--accent-dim);
-}
-
-.complete-table__row--editable:hover .flow-card-edit-btn,
-.complete-table__row--editable:focus-within .flow-card-edit-btn,
-.complete-table__row--editable .flow-card-edit-btn:focus-visible {
-  opacity: 1;
-}
-
-.complete-table__row--editable .flow-card-edit-btn:hover,
-.complete-table__row--editable .flow-card-edit-btn:focus-visible {
   color: var(--accent);
   background: var(--accent-dim);
 }

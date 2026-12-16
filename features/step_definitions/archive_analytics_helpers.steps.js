@@ -5,15 +5,13 @@ import {
   completedClosedInWhenRange,
   parseCompletedWhenFilter,
   parseIsoMs,
-  utcDayBucketMs,
-  utcMonthBucketMs,
-  utcWeekBucketStartMs,
 } from "../../server/analytics/time.js";
 import {
   completedRowMatchesSearch,
   legacySwimlaneFilterCandidates,
   resolveCompletedLaneFilterIndices,
 } from "../../server/analytics/completedFilters.js";
+import { enumerateBucketRange } from "../../server/snapshots/format.js";
 import { buildCycleTimePeriodStats, medianSample, sampleStdDev } from "../../server/analytics/cycleTime.js";
 
 When("I call parseCompletedWhenFilter with {string}", function (raw) {
@@ -55,18 +53,6 @@ Then("the parsed ISO ms should be null", function () {
 
 Then("the parsed ISO ms should equal {int}", function (n) {
   assert.strictEqual(this.parsedMs, n);
-});
-
-When("I call utcDayBucketMs with {int}", function (n) {
-  this.bucketMs = utcDayBucketMs(n);
-});
-
-When("I call utcMonthBucketMs with {int}", function (n) {
-  this.bucketMs = utcMonthBucketMs(n);
-});
-
-When("I call utcWeekBucketStartMs for ISO {string}", function (iso) {
-  this.bucketMs = utcWeekBucketStartMs(Date.parse(iso));
 });
 
 When(
@@ -216,5 +202,24 @@ Then("the legacy swimlane candidates should equal JSON:", function (docString) {
   assert.deepStrictEqual(
     this.legacyCandidates,
     JSON.parse(docString.trim())
+  );
+});
+
+When(
+  "I enumerate {string} buckets from {string} to {string} in {string}",
+  function (granularity, fromIso, toIso, timeZone) {
+    this.bucketStarts = enumerateBucketRange(
+      Date.parse(fromIso),
+      Date.parse(toIso),
+      granularity,
+      timeZone
+    );
+  }
+);
+
+Then("the bucket starts should be {string}", function (list) {
+  assert.deepStrictEqual(
+    this.bucketStarts.map((ms) => new Date(ms).toISOString()),
+    list.split(",").map((s) => s.trim())
   );
 });

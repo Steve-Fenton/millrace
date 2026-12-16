@@ -17,6 +17,14 @@ import {
   readStoredOwnerFilter,
 } from "../ui/filterByOwner.js";
 import { showFlowAlert } from "../ui/showMessage.js";
+import { createCompletedSummaryStrip } from "../ui/completedSummaryStrip.js";
+import { CYCLE_TIME_INFO, cycleCellModel } from "../models/completedSummary.js";
+import { createChartInfo } from "../ui/chartInfo.js";
+import {
+  DEFAULT_COMPLETED_SORT,
+  nextCompletedSort,
+  parseCompletedSort,
+} from "../models/completedSort.js";
 import { ensureMineEmailConfigured } from "../ui/setupMineOwner.js";
 import { fetchBoardIni, fetchLocalUserProfile, fetchMillraceUsers } from "../client.js";
 import { boardSlugFrom } from "../html/slug.js";
@@ -46,7 +54,8 @@ const PAGE_SIZE = 50;
 /** @type {boolean} */
 let completeFiltersOpen = false;
 
-const EDIT_CARD_ICON = `<svg class="flow-card-edit-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+/** Pencil shown after an editable card's title while its row is hovered. */
+const TITLE_EDIT_ICON = `<svg class="complete-table__title-edit-icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
 
 /** @type {{ mode: "all" | "mine" | "owner"; owner: string }} */
 let ownerFilter = { mode: "all", owner: "" };
@@ -141,13 +150,15 @@ function canonicalLaneParamFromUrl(raw, swimlanesSorted) {
  * @param {number} page
  * @param {{ mode: "all" | "mine" | "owner"; owner: string }} filter
  * @param {string} mineEmail `[user] mine` for API `me` when filter is Mine
- * @param {{ q?: string, deep?: boolean, lane?: string | null, when?: string }} [searchOpts]
+ * @param {{ q?: string, deep?: boolean, lane?: string | null, when?: string, sort?: import("../models/completedSort.js").CompletedSort }} [searchOpts]
  */
 async function fetchCompletedPage(boardSlug, page, filter, mineEmail, searchOpts = {}) {
   const q = new URLSearchParams({
     boardSlug,
     page: String(page),
     limit: String(PAGE_SIZE),
+    // The server starts "this week" and "this month" at local midnight here.
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
     of:
       filter.mode === "all"
         ? "all"
@@ -168,6 +179,10 @@ async function fetchCompletedPage(boardSlug, page, filter, mineEmail, searchOpts
   if (laneStr) q.set("lane", laneStr);
   const whenStr = String(searchOpts.when ?? "").trim();
   if (whenStr && whenStr !== "all") q.set("when", whenStr);
+  if (searchOpts.sort) {
+    q.set("sort", searchOpts.sort.sort);
+    q.set("dir", searchOpts.sort.dir);
+  }
   const res = await fetch(`/api/completed-cards?${q}`, NO_STORE);
   const ct = res.headers.get("content-type") ?? "";
   /** @type {Record<string, unknown>} */
@@ -195,7 +210,7 @@ async function fetchCompletedPage(boardSlug, page, filter, mineEmail, searchOpts
  * @param {object} model
  * @param {string} boardSlug
  * @param {number} page
- * @param {{ cards: object[], total: number, pageSize: number, ownerNames?: string[], legacySwimlaneFilters?: string[] }} data — ownerNames are filter keys (emails when the board lists users)
+ * @param {{ cards: object[], total: number, pageSize: number, summary?: import("../models/completedSummary.js").CompletedSummary, sort?: import("../models/completedSort.js").CompletedSort, ownerNames?: string[], legacySwimlaneFilters?: string[] }} data — ownerNames are filter keys (emails when the board lists users)
  * @param {string} mineEmail `[user] mine`
  * @param {{ boards: { slug: string, name: string }[], activeSlug: string }} flowCtx
  * @param {string} searchQuery
@@ -560,19 +575,77 @@ function renderCompleteShell(
 
   const thead = document.createElement("thead");
   const headRow = document.createElement("tr");
-  for (const { label, align } of [
-    { label: "Title", align: "left" },
-    { label: "Owner", align: "left" },
-    { label: "Swimlane", align: "left" },
-    { label: "Links", align: "left" },
-    { label: "Created", align: "right" },
-    { label: "Closed", align: "right" },
-  ]) {
+  const currentSort = data.sort ?? DEFAULT_COMPLETED_SORT;
+  /** @type {{ label: string, align: "left" | "right", sortKey: import("../models/completedSort.js").CompletedSortKey | null }[]} */
+  const columns = [
+    { label: "Title", align: "left", sortKey: "title" },
+    { label: "Owner", align: "left", sortKey: "owner" },
+    { label: "Swimlane", align: "left", sortKey: "swimlane" },
+    { label: "Links", align: "left", sortKey: null },
+    { label: "Cycle time", align: "right", sortKey: "cycle" },
+    { label: "Created", align: "right", sortKey: "created" },
+    { label: "Closed", align: "right", sortKey: "closed" },
+  ];
+  for (const { label, align, sortKey } of columns) {
     const th = document.createElement("th");
     th.scope = "col";
     th.className =
       align === "right" ? "complete-table__th complete-table__th--num" : "complete-table__th";
-    th.textContent = label;
+    if (sortKey == null) {
+      th.textContent = label;
+      headRow.append(th);
+      continue;
+    }
+    const active = currentSort.sort === sortKey;
+    if (active) {
+      th.setAttribute("aria-sort", currentSort.dir === "asc" ? "ascending" : "descending");
+    }
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "complete-table__sort";
+    if (active) btn.classList.add("complete-table__sort--active");
+    const text = document.createElement("span");
+    text.textContent = label;
+    const arrow = document.createElement("span");
+    arrow.className = "complete-table__sort-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = active ? (currentSort.dir === "asc" ? "↑" : "↓") : "↕";
+    btn.append(text, arrow);
+    const next = nextCompletedSort(currentSort, sortKey);
+    btn.title = `Sort by ${label.toLowerCase()}, ${
+      next.dir === "asc"
+        ? sortKey === "cycle"
+          ? "shortest first"
+          : sortKey === "created" || sortKey === "closed"
+            ? "oldest first"
+            : "A to Z"
+        : sortKey === "cycle"
+          ? "longest first"
+          : sortKey === "created" || sortKey === "closed"
+            ? "newest first"
+            : "Z to A"
+    }`;
+    btn.addEventListener("click", () => {
+      const u = new URL(window.location.href);
+      if (
+        next.sort === DEFAULT_COMPLETED_SORT.sort &&
+        next.dir === DEFAULT_COMPLETED_SORT.dir
+      ) {
+        u.searchParams.delete("sort");
+        u.searchParams.delete("dir");
+      } else {
+        u.searchParams.set("sort", next.sort);
+        u.searchParams.set("dir", next.dir);
+      }
+      u.searchParams.set("page", "1");
+      window.history.replaceState({}, "", u.pathname + u.search + u.hash);
+      void main();
+    });
+    th.append(btn);
+    if (sortKey === "cycle") {
+      th.classList.add("complete-table__th--info");
+      th.append(createChartInfo("Cycle time", CYCLE_TIME_INFO.column));
+    }
     headRow.append(th);
   }
   thead.append(headRow);
@@ -604,12 +677,19 @@ function renderCompleteShell(
     titleInner.className = "complete-table__title-inner";
     const titleMain = document.createElement("div");
     titleMain.className = "complete-table__title-main";
-    const titleDiv = document.createElement("div");
+    // On a card that can be edited, the title is the control that opens the
+    // editor, so nothing sits after the source tag and the tags line up.
+    const titleDiv = document.createElement(canEdit ? "button" : "div");
     titleDiv.className = "column-card-title complete-table__title-text";
     titleDiv.textContent = titleText;
     const titleStack = document.createElement("div");
     titleStack.className = "complete-table__title-stack";
-    titleStack.append(titleDiv);
+    // The title and its source tag share a line, so the tag reads as a label
+    // on the card rather than a control at the end of the row.
+    const titleLine = document.createElement("div");
+    titleLine.className = "complete-table__title-line";
+    titleLine.append(titleDiv);
+    titleStack.append(titleLine);
     const noteTxt = card.note && String(card.note).trim();
     if (noteTxt) {
       const noteEl = document.createElement("div");
@@ -618,14 +698,19 @@ function renderCompleteShell(
       titleStack.append(noteEl);
     }
     titleMain.append(titleStack);
-    if (canEdit) {
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "flow-card-edit-btn";
-      editBtn.setAttribute("aria-label", "Edit card");
-      editBtn.title = "Edit card";
-      editBtn.innerHTML = EDIT_CARD_ICON;
-      editBtn.addEventListener("click", (e) => {
+    if (canEdit && titleDiv instanceof HTMLButtonElement) {
+      titleDiv.type = "button";
+      titleDiv.classList.add("complete-table__title-btn");
+      titleDiv.title = "Edit card";
+      // The pencil stays on one line with the title's last word, so it never
+      // wraps onto a line of its own.
+      const cut = titleText.lastIndexOf(" ") + 1;
+      const lastWord = document.createElement("span");
+      lastWord.className = "complete-table__title-last";
+      lastWord.textContent = titleText.slice(cut);
+      lastWord.insertAdjacentHTML("beforeend", TITLE_EDIT_ICON);
+      titleDiv.replaceChildren(titleText.slice(0, cut), lastWord);
+      titleDiv.addEventListener("click", (e) => {
         e.stopPropagation();
         const col = model.columns.find((c) => Number(c.index) === Number(colIdx));
         void openCardEditorDialog({
@@ -640,7 +725,6 @@ function renderCompleteShell(
           boardUsers: model.users,
         });
       });
-      titleMain.append(editBtn);
     }
     const srcBadge = document.createElement("span");
     const srcCls =
@@ -664,11 +748,22 @@ function renderCompleteShell(
             : source === "in-flight"
               ? "In-flight"
               : "Board";
-    titleInner.append(titleMain, srcBadge);
+    srcBadge.title =
+      source === "archive"
+        ? "Archived: closed a while ago and moved to the board's archive folder"
+        : source === "cold"
+          ? "Cold storage: archived long ago and moved to cold storage"
+          : source === "abandoned"
+            ? "Abandoned: closed without being finished"
+            : source === "in-flight"
+              ? "In flight: still open on the board"
+              : "On the board: closed and still in its Done column";
+    titleLine.append(srcBadge);
+    titleInner.append(titleMain);
     tdTitle.append(titleInner);
 
     const tdOwner = document.createElement("td");
-    tdOwner.className = "complete-table__td";
+    tdOwner.className = "complete-table__td complete-table__td--owner";
     const ownerStr = card.owner && String(card.owner).trim();
     tdOwner.textContent = ownerStr
       ? ownerDisplayLabel(ownerStr, model.users)
@@ -714,6 +809,34 @@ function renderCompleteShell(
       tdLinks.textContent = "—";
     }
 
+    const tdCycle = document.createElement("td");
+    tdCycle.className =
+      "complete-table__td complete-table__td--num complete-table__td--cycle";
+    const cycleCell = cycleCellModel(
+      /** @type {{ cycleDays?: number | null }} */ (card).cycleDays,
+      data.summary?.cycle
+    );
+    if (cycleCell) {
+      const wrap = document.createElement("span");
+      wrap.className = "complete-cycle";
+      wrap.title = cycleCell.title;
+      const value = document.createElement("span");
+      value.className = "complete-cycle__value";
+      value.textContent = cycleCell.label;
+      const dot = document.createElement("span");
+      dot.className = cycleCell.past
+        ? "complete-cycle__dot complete-cycle__dot--past"
+        : "complete-cycle__dot";
+      dot.setAttribute("aria-hidden", "true");
+      const sr = document.createElement("span");
+      sr.className = "visually-hidden";
+      sr.textContent = cycleCell.title.slice(cycleCell.label.length);
+      wrap.append(value, sr, dot);
+      tdCycle.append(wrap);
+    } else {
+      tdCycle.textContent = "—";
+    }
+
     const tdCreated = document.createElement("td");
     tdCreated.className =
       "complete-table__td complete-table__td--num complete-table__td--date";
@@ -728,7 +851,7 @@ function renderCompleteShell(
       /** @type {string | undefined} */ (card.closed)
     );
 
-    tr.append(tdTitle, tdOwner, tdSwimlane, tdLinks, tdCreated, tdClosed);
+    tr.append(tdTitle, tdOwner, tdSwimlane, tdLinks, tdCycle, tdCreated, tdClosed);
 
     if (canEdit) {
       tr.classList.add("complete-table__row--editable");
@@ -742,7 +865,7 @@ function renderCompleteShell(
   if (cards.length === 0) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 6;
+    td.colSpan = 7;
     td.className = "complete-empty";
     const hasListFilters =
       ownerFilter.mode !== "all" ||
@@ -800,7 +923,8 @@ function renderCompleteShell(
   btnRow.append(prevBtn, nextBtn);
   pager.append(rangeLabel, btnRow);
 
-  root.append(top, filterPanel, scroll, pager);
+  const summaryStrip = createCompletedSummaryStrip(data.summary);
+  root.append(top, filterPanel, ...(summaryStrip ? [summaryStrip] : []), scroll, pager);
   return root;
 }
 
@@ -816,6 +940,9 @@ async function main() {
   const deepSearch =
     params.get("deep") === "1" || params.get("deep") === "true";
   const whenFilterParam = parseWhenParamFromUrl(params.get("when"));
+  const sortParam = params.has("sort")
+    ? parseCompletedSort(params.get("sort"), params.get("dir"))
+    : undefined;
 
   setFlowDocumentTitle("Completed");
   mount.innerHTML = `<div class="app-loading">Loading…</div>`;
@@ -907,6 +1034,7 @@ async function main() {
       deep: deepSearch,
       lane: swimlaneFilterParam,
       when: whenFilterParam,
+      sort: sortParam,
     });
     let ownerNames =
       boardOwnerKeys.length > 0
@@ -930,6 +1058,7 @@ async function main() {
         deep: deepSearch,
         lane: swimlaneFilterParam,
         when: whenFilterParam,
+        sort: sortParam,
       });
     }
 
@@ -949,6 +1078,12 @@ async function main() {
           cards,
           total,
           pageSize,
+          // Checked again where it is drawn: the strip and the cycle cells
+          // cope with a missing or malformed summary.
+          summary: /** @type {import("../models/completedSummary.js").CompletedSummary | undefined} */ (
+            data.summary
+          ),
+          sort: parseCompletedSort(data.sort, data.dir),
           ownerNames: ownerNamesOut,
           legacySwimlaneFilters: Array.isArray(data.legacySwimlaneFilters)
             ? data.legacySwimlaneFilters

@@ -18,25 +18,17 @@ Feature: Completed archive analytics helpers
     When I call parseIsoMs with "2024-01-02T03:04:05.000Z"
     Then the parsed ISO ms should equal 1704164645000
 
-  Scenario: utcDayBucketMs floors to UTC midnight
-    When I call utcDayBucketMs with 1704164645000
-    Then the bucket ms should equal 1704153600000
-
-  Scenario: utcMonthBucketMs floors to first of month UTC
-    When I call utcMonthBucketMs with 1704164645000
-    Then the bucket ms should equal 1704067200000
-
-  Scenario: utcWeekBucketStartMs aligns Sunday to previous Monday
-    When I call utcWeekBucketStartMs for ISO "2024-03-03T18:00:00.000Z"
+  Scenario: weekly buckets align Sunday to the previous Monday
+    When I call bucketStartMsForGranularity with granularity "weekly" and ISO "2024-03-03T18:00:00.000Z"
     Then the bucket ms should equal the parsed ms of "2024-02-26T00:00:00.000Z"
 
-  Scenario: utcWeekBucketStartMs keeps Monday at start of day
-    When I call utcWeekBucketStartMs for ISO "2024-03-04T09:00:00.000Z"
+  Scenario: weekly buckets keep Monday at the start of the day
+    When I call bucketStartMsForGranularity with granularity "weekly" and ISO "2024-03-04T09:00:00.000Z"
     Then the bucket ms should equal the parsed ms of "2024-03-04T00:00:00.000Z"
 
-  Scenario: utcWeekBucketStartMs aligns mid-week Wednesday backwards
-    When I call utcWeekBucketStartMs for ISO "2024-03-06T09:00:00.000Z"
-    Then the bucket ms should equal the parsed ms of "2024-03-04T00:00:00.000Z"
+  Scenario: weekly bucket ranges step to local Monday midnight across a clock change
+    When I enumerate "weekly" buckets from "2026-03-18T12:00:00.000Z" to "2026-04-08T12:00:00.000Z" in "Europe/London"
+    Then the bucket starts should be "2026-03-16T00:00:00.000Z, 2026-03-23T00:00:00.000Z, 2026-03-29T23:00:00.000Z, 2026-04-05T23:00:00.000Z"
 
   Scenario: bucketStartMsForGranularity defaults to daily
     When I call bucketStartMsForGranularity with granularity "daily" and ISO "2024-01-02T12:34:56.000Z"

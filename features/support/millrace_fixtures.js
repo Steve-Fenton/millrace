@@ -323,6 +323,40 @@ created = 2024-01-01T00:00:00.000Z
       );
       break;
     }
+    case "completed-insights": {
+      // The charts profile plus two more closed cards, so the Completed
+      // table's sort orders and summary figures have something to compare.
+      await writeMillraceProfile("charts", dataRoot);
+      const day = 24 * 60 * 60 * 1000;
+      const iso = (/** @type {number} */ daysAgo) =>
+        new Date(Date.now() - daysAgo * day).toISOString();
+      await fs.writeFile(
+        path.join(tasksRoot, "test", "FLOW-insights-alpha.ini"),
+        `[item]
+id = FLOW-insights-alpha
+title = Alpha Report
+owner = ana@example.com
+column = Done
+swimlane = Alpha
+created = ${iso(20)}
+closed = ${iso(12)}
+`,
+        "utf8"
+      );
+      await fs.writeFile(
+        path.join(tasksRoot, "test", "FLOW-insights-zebra.ini"),
+        `[item]
+id = FLOW-insights-zebra
+title = Zebra Fix
+column = Done
+swimlane = Beta
+created = ${iso(2)}
+closed = ${iso(1)}
+`,
+        "utf8"
+      );
+      break;
+    }
     case "charts": {
       await writeMillraceProfile("flow-board", dataRoot);
       await fs.writeFile(

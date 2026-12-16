@@ -3,7 +3,9 @@ import { columnIsDone } from "../../assets/js/models/boardModel.js";
 import { loadBoardColumnAndSwimlaneDefsForSlug } from "../board/model.js";
 import { gatherOpenBoardRows } from "./cardRows/openBoard.js";
 import { cardRef, medianSample } from "./cycleTime.js";
-import { MS_PER_DAY, parseIsoMs, utcDayStartMs } from "./time.js";
+import { TZDate } from "@date-fns/tz";
+import { differenceInCalendarDays } from "date-fns";
+import { parseIsoMs } from "./time.js";
 
 /**
  * Open-card counts per column, stacked by swimlane (snapshot of the live board).
@@ -104,7 +106,7 @@ function formatAgeBinLabel(lo, hi) {
 export async function buildCardAgeDistribution(slug) {
   const { columns: columnDefs } = await loadBoardColumnAndSwimlaneDefsForSlug(slug);
   const rows = await gatherOpenBoardRows(slug);
-  const todayMs = utcDayStartMs(Date.now());
+  const today = new TZDate(Date.now(), "UTC");
   /** @type {number[]} */
   const ages = [];
   /** @type {{ card: string, title: string, boardSlug?: string, columnIndex: number, ageDays: number }[]} */
@@ -113,7 +115,7 @@ export async function buildCardAgeDistribution(slug) {
   for (const row of rows) {
     const createdMs = parseIsoMs(row.created);
     if (createdMs == null) continue;
-    const ageDays = (todayMs - utcDayStartMs(createdMs)) / MS_PER_DAY;
+    const ageDays = differenceInCalendarDays(today, new TZDate(createdMs, "UTC"));
     if (!Number.isFinite(ageDays) || ageDays < 0) continue;
     ages.push(ageDays);
     cards.push({ ...cardRef(row), columnIndex: Number(row.columnIndex), ageDays });

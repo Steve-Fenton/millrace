@@ -159,6 +159,21 @@ Paginated completed / archive cards (optional cold-storage search).
 | `lane` | no | Swimlane filter |
 | `when` | no | `this_week`, `last_week`, `this_month`, `last_month`, or omit for all |
 | `deep` / `searchAll` / `includeCold` | no | Truthy values include cold storage |
+| `tz` | no | IANA time zone (such as `Europe/London`) for `when` and the weekly summary; unknown or missing means UTC |
+| `sort` | no | `closed` (default), `created`, `title`, `owner`, `swimlane`, or `cycle` (cycle time) |
+| `dir` | no | `asc` or `desc`. Defaults to `asc` for text columns and `desc` for dates and cycle time. Cards with no value for the column sort last either way |
+
+Each card carries `cycleDays`: days from `created` to `closed`, or `null` when either is missing.
+
+The response also echoes `sort` and `dir`, and carries `summary`, worked out over the cards that match the filters (not only the page returned). Apart from `count`, it covers only those closed in the last ten weeks:
+
+| Field | Notes |
+| --- | --- |
+| `count` | Cards matching the filters |
+| `cycle` | `count`, `median`, `p85` and `longest` cycle time in days of the cards closed in the ten weeks; `p85` is `null` under five cards |
+| `histogram` | Their cycle time bins `{ lo, hi, n }`, as on the Charts tab |
+| `weekly` | Ten weeks (Monday start, local midnight in `tz`), oldest first, ending with this week: `{ t, n, medianDays }` |
+| `points` | One per card closed in those ten weeks that has a cycle time, oldest first, at most 400 (the most recent): `{ closed, d, card, title, boardSlug? }`, where `d` is cycle time in days |
 
 ## Completion buckets
 

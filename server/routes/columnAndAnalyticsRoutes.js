@@ -8,13 +8,23 @@ import {
   aggregateCompletionSwimlaneStack,
 } from "../analytics/completionCharts.js";
 import { buildCycleTimeScatter } from "../analytics/cycleTime.js";
-import { completedClosedInWhenRange, parseCompletedWhenFilter } from "../analytics/time.js";
+import {
+  completedClosedInWhenRange,
+  parseCompletedWhenFilter,
+  resolveTimeZone,
+} from "../analytics/time.js";
 import {
   completedRowMatchesSearch,
   legacySwimlaneFilterCandidates,
   resolveCompletedLaneFilterIndices,
 } from "../analytics/completedFilters.js";
 import { gatherCompletedArchiveAndOptionalCold } from "../analytics/cardRows/supplemental.js";
+import {
+  cycleDaysOf,
+  parseCompletedSort,
+  sortCompletedRows,
+  summarizeCompletedRows,
+} from "../analytics/completedInsights.js";
 import { buildCumulativeFlowStack } from "../snapshots/storage.js";
 import { enrichAggregateBoardModel } from "../../assets/js/models/aggregateBoard.js";
 import { loadBoardCatalog } from "../board/catalog.js";
@@ -76,6 +86,9 @@ app.get("/api/completed-cards", async (req, res) => {
     const searchLower = String(req.query.q ?? "").trim().toLowerCase();
     const laneRaw = String(req.query.lane ?? "").trim();
     const whenFilter = parseCompletedWhenFilter(req.query.when);
+    const { sort, dir } = parseCompletedSort(req.query.sort, req.query.dir);
+    const timeZone = resolveTimeZone(req.query.tz);
+    const nowMs = Date.now();
 
     const all = await gatherCompletedArchiveAndOptionalCold(slug, searchAll);
 
@@ -165,22 +178,34 @@ app.get("/api/completed-cards", async (req, res) => {
       filtered = filtered.filter((r) =>
         completedClosedInWhenRange(
           /** @type {string | undefined} */ (r.closed),
-          whenFilter
+          whenFilter,
+          nowMs,
+          timeZone
         )
       );
     }
 
-    const total = filtered.length;
+    // The card row loaders type rows as plain objects; the summary and sort
+    // read their fields by name.
+    const rows = /** @type {Record<string, unknown>[]} */ (filtered);
+    const summary = summarizeCompletedRows(rows, nowMs, { timeZone });
+    const sorted = sortCompletedRows(rows, sort, dir);
+
+    const total = sorted.length;
     const start = (page - 1) * limit;
-    const slice = filtered
+    const slice = sorted
       .slice(start, start + limit)
-      .map(({ sortMs: _s, ...rest }) => rest);
+      .map(({ sortMs: _s, ...rest }) => ({ ...rest, cycleDays: cycleDaysOf(rest) }));
 
     res.json({
       cards: slice,
       page,
       pageSize: limit,
       total,
+      sort,
+      dir,
+      timeZone,
+      summary,
       ownerNames,
       legacySwimlaneFilters,
     });
