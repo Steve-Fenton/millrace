@@ -388,6 +388,16 @@ test.describe("doc screenshots", () => {
       dialog.locator(".flow-board-user-access-list .flow-board-user-access-option").first()
     ).toBeVisible({ timeout: 15_000 });
 
+    /** The dialog caps at `calc(100dvh - 2rem)` and scrolls inside on the default
+     *  1280×800 viewport, which crops the swimlanes and buttons in the screenshot.
+     *  Grow the viewport to the dialog's full height (it gets taller as columns and
+     *  swimlanes are added), then check nothing is left scrolling. */
+    const fullHeight = await dialog.evaluate((el) => el.scrollHeight);
+    await page.setViewportSize({ width: 1280, height: Math.ceil(fullHeight) + 64 });
+    await expect
+      .poll(() => dialog.evaluate((el) => el.scrollHeight <= el.clientHeight))
+      .toBe(true);
+
     const out = path.join(
       process.cwd(),
       "docs/screenshots/demo-boards-edit-board-dialog.png"
