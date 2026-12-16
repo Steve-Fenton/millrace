@@ -1,6 +1,6 @@
 [
   {
-    "date": "2026-11-14",
+    "date": "2026-11-20",
     "columns": [
       {
         "name": "To Do",
@@ -15,7 +15,7 @@
     ]
   },
   {
-    "date": "2026-11-21",
+    "date": "2026-11-27",
     "columns": [
       {
         "name": "To Do",
@@ -30,7 +30,7 @@
     ]
   },
   {
-    "date": "2026-11-28",
+    "date": "2026-12-04",
     "columns": [
       {
         "name": "To Do",
@@ -45,22 +45,7 @@
     ]
   },
   {
-    "date": "2026-12-05",
-    "columns": [
-      {
-        "name": "To Do",
-        "type": "options",
-        "count": 23
-      },
-      {
-        "name": "Doing",
-        "type": "in_progress",
-        "count": 3
-      }
-    ]
-  },
-  {
-    "date": "2026-12-10",
+    "date": "2026-12-11",
     "columns": [
       {
         "name": "To Do",
@@ -80,7 +65,7 @@
       {
         "name": "To Do",
         "type": "options",
-        "count": 23
+        "count": 22
       },
       {
         "name": "Doing",

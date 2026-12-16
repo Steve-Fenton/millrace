@@ -38,11 +38,20 @@ export function cycleDaysOf(row) {
 }
 
 /**
+ * How the table shows a column's text, so the sort follows what people see
+ * rather than the raw INI value (owner emails shown as names, swimlane
+ * values resolved to the board's lane titles). Columns without one sort by
+ * the raw value.
+ * @typedef {{ owner?: (row: Record<string, unknown>) => string, swimlane?: (row: Record<string, unknown>) => string }} CompletedSortLabels
+ */
+
+/**
  * @param {Record<string, unknown>} row
  * @param {CompletedSortKey} sort
+ * @param {CompletedSortLabels} labels
  * @returns {number | string | null}
  */
-function sortValue(row, sort) {
+function sortValue(row, sort, labels) {
   switch (sort) {
     case "closed": {
       // `sortMs` is the closed time, falling back to created or file time for
@@ -55,7 +64,8 @@ function sortValue(row, sort) {
     case "cycle":
       return cycleDaysOf(row);
     default: {
-      const text = String(row[sort] ?? "").trim();
+      const label = sort === "owner" || sort === "swimlane" ? labels[sort] : undefined;
+      const text = String(label ? label(row) : row[sort] ?? "").trim();
       return text || null;
     }
   }
@@ -68,12 +78,13 @@ function sortValue(row, sort) {
  * @param {T[]} rows
  * @param {CompletedSortKey} sort
  * @param {SortDir} dir
+ * @param {CompletedSortLabels} [labels]
  * @returns {T[]}
  */
-export function sortCompletedRows(rows, sort, dir) {
+export function sortCompletedRows(rows, sort, dir, labels = {}) {
   const sign = dir === "asc" ? 1 : -1;
   return rows
-    .map((row, i) => ({ row, i, v: sortValue(row, sort) }))
+    .map((row, i) => ({ row, i, v: sortValue(row, sort, labels) }))
     .sort((a, b) => {
       if (a.v == null || b.v == null) {
         if (a.v == null && b.v == null) return a.i - b.i;
@@ -90,7 +101,9 @@ export function sortCompletedRows(rows, sort, dir) {
 
 /**
  * Figures for the Completed page's summary strip, over every row that passed
- * the filters (not only the page shown). `count` covers them all; the rest
+ * the filters (not only the page shown), leaving out abandoned cards: they
+ * were never finished, so they are not throughput and their dates are not a
+ * cycle time. `count` covers all the rest; the other figures
  * covers the cards closed in the last `weeks` weeks, so every tile, and the
  * table's dots, describe the same recent cards.
  *
@@ -123,7 +136,8 @@ export function summarizeCompletedRows(rows, nowMs, opts = {}) {
   /** @type {{ closed: string, d: number, card: string, title: string, boardSlug?: string }[]} */
   const points = [];
 
-  for (const row of rows) {
+  const counted = rows.filter((row) => row.source !== "abandoned");
+  for (const row of counted) {
     const d = cycleDaysOf(row);
     const closedMs = parseIsoMs(/** @type {string | undefined} */ (row.closed));
     if (closedMs == null) continue;
@@ -139,7 +153,7 @@ export function summarizeCompletedRows(rows, nowMs, opts = {}) {
   points.sort((a, b) => Date.parse(a.closed) - Date.parse(b.closed));
 
   return {
-    count: rows.length,
+    count: counted.length,
     cycle: cycleTimeStats(cycles.map((d) => ({ d }))),
     histogram: histogramBins(cycles),
     weekly: byWeek.map((w, i) => ({

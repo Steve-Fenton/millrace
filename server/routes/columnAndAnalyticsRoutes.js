@@ -1,6 +1,11 @@
 import fs from "fs/promises";
-import { boardOwnerEmailsForFilter, parseBoardIni } from "../../assets/js/models/boardModel.js";
+import {
+  boardOwnerEmailsForFilter,
+  ownerDisplayLabel,
+  parseBoardIni,
+} from "../../assets/js/models/boardModel.js";
 import { resolveCardSwimlaneIndex } from "../../assets/js/ini/swimlaneResolve.js";
+import { swimlaneNameForIniItem } from "../../assets/js/ini/cardIni.js";
 import { aggregateColumnSwimlaneStack, buildCardAgeDistribution } from "../analytics/boardCharts.js";
 import {
   aggregateArrivalBuckets,
@@ -102,13 +107,16 @@ app.get("/api/completed-cards", async (req, res) => {
     );
 
     let ownerNames = [];
+    /** @type {Awaited<ReturnType<typeof loadBoardUsersForFilter>>} */
+    let boardUsers = [];
     /** @type {Array<{ index: number, title: string }>} */
     let swimlanes = [];
     try {
       const boardPath = await resolveBoardIniPathForSlug(slug);
       const boardText = await fs.readFile(boardPath, "utf8");
       const boardModel = parseBoardIni(boardText);
-      ownerNames = boardOwnerEmailsForFilter(await loadBoardUsersForFilter(slug));
+      boardUsers = await loadBoardUsersForFilter(slug);
+      ownerNames = boardOwnerEmailsForFilter(boardUsers);
       if (boardModel.board?.kind === "aggregate") {
         const catalog = await loadBoardCatalog();
         swimlanes = enrichAggregateBoardModel(boardModel, catalog).swimlanes ?? [];
@@ -117,6 +125,7 @@ app.get("/api/completed-cards", async (req, res) => {
       }
     } catch {
       ownerNames = [];
+      boardUsers = [];
       swimlanes = [];
     }
     if (ownerNames.length === 0) {
@@ -189,7 +198,19 @@ app.get("/api/completed-cards", async (req, res) => {
     // read their fields by name.
     const rows = /** @type {Record<string, unknown>[]} */ (filtered);
     const summary = summarizeCompletedRows(rows, nowMs, { timeZone });
-    const sorted = sortCompletedRows(rows, sort, dir);
+    // Owner and swimlane sort by what the table shows, as the Completed page
+    // works them out: owner names in place of emails, and lane titles in
+    // place of raw (possibly legacy) swimlane values.
+    const sorted = sortCompletedRows(rows, sort, dir, {
+      owner: (r) => ownerDisplayLabel(/** @type {string | undefined} */ (r.owner), boardUsers),
+      swimlane: (r) =>
+        swimlanes.length === 0
+          ? ""
+          : swimlaneNameForIniItem(
+              swimlanes,
+              resolveCardSwimlaneIndex(/** @type {string | undefined} */ (r.swimlane), swimlanes)
+            ) ?? "",
+    });
 
     const total = sorted.length;
     const start = (page - 1) * limit;

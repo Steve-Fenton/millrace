@@ -38,6 +38,11 @@ Feature: Completed cards sorting and summary API
     Then the response status should be 200
     And the completed card titles should be "Chart Done Card, Alpha Report, Zebra Fix"
 
+  Scenario: completed cards sort by the swimlane shown, so a card with no swimlane sorts as the default lane
+    When I fetch JSON from "/api/completed-cards?boardSlug=test&sort=swimlane"
+    Then the response status should be 200
+    And the completed card titles should be "Chart Done Card, Alpha Report, Zebra Fix"
+
   Scenario: completed cards sort by oldest closed first
     When I fetch JSON from "/api/completed-cards?boardSlug=test&sort=closed&dir=asc"
     Then the response status should be 200

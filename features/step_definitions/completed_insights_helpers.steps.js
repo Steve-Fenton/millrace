@@ -8,6 +8,7 @@ import {
 import {
   cycleDaysOf,
   parseCompletedSort,
+  sortCompletedRows,
   summarizeCompletedRows,
 } from "../../server/analytics/completedInsights.js";
 
@@ -120,4 +121,35 @@ Then(
 
 Then("the completed summary cycle count should be {int}", function (n) {
   assert.strictEqual(this.completedSummary.cycle.count, n);
+});
+
+Given("completed rows owned by:", function (table) {
+  this.completedRows = table.hashes();
+});
+
+Given("the owner names shown are:", function (table) {
+  this.ownerNamesShown = new Map(table.hashes().map((r) => [r.email, r.name]));
+});
+
+Given("the swimlane titles shown are:", function (table) {
+  this.swimlaneTitlesShown = new Map(table.hashes().map((r) => [r.raw, r.title]));
+});
+
+When(
+  "I sort the completed rows by {string} {string} using the names shown",
+  function (sort, dir) {
+    const owners = this.ownerNamesShown ?? new Map();
+    const lanes = this.swimlaneTitlesShown ?? new Map();
+    this.sortedCompletedRows = sortCompletedRows(this.completedRows, sort, dir, {
+      owner: (r) => owners.get(String(r.owner ?? "")) ?? String(r.owner ?? ""),
+      swimlane: (r) => lanes.get(String(r.swimlane ?? "")) ?? "",
+    });
+  }
+);
+
+Then("the sorted completed titles should be {string}", function (expected) {
+  assert.strictEqual(
+    this.sortedCompletedRows.map((r) => r.title).join(", "),
+    expected
+  );
 });
