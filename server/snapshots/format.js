@@ -2,7 +2,9 @@ import {
   columnIsDone,
   columnTypeOf,
 } from "../../assets/js/models/boardModel.js";
-import { bucketStartMsForGranularity } from "../analytics/time.js";
+import { TZDate } from "@date-fns/tz";
+import { addDays, addMonths, addWeeks } from "date-fns";
+import { bucketStartMsForGranularity, DEFAULT_TIME_ZONE } from "../analytics/time.js";
 import { gatherOpenBoardRows } from "../analytics/cardRows/openBoard.js";
 import { loadBoardColumnAndSwimlaneDefsForSlug } from "../board/model.js";
 
@@ -194,32 +196,33 @@ export function wipCountFromSnapshot(snap, col, opts = {}) {
 }
 
 /**
+ * Start of the bucket after the one starting at `bucketMs`. Steps by
+ * calendar day, week or month in `timeZone`, so a bucket that spans a clock
+ * change still ends at local midnight.
  * @param {number} bucketMs
  * @param {"daily" | "weekly" | "monthly"} granularity
+ * @param {string} [timeZone]
  */
-export function nextBucketStartMs(bucketMs, granularity) {
-  if (granularity === "monthly") {
-    const d = new Date(bucketMs);
-    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
-  }
-  if (granularity === "weekly") {
-    return bucketMs + 7 * 86400000;
-  }
-  return bucketMs + 86400000;
+export function nextBucketStartMs(bucketMs, granularity, timeZone = DEFAULT_TIME_ZONE) {
+  const d = new TZDate(bucketMs, timeZone);
+  if (granularity === "monthly") return addMonths(d, 1).getTime();
+  if (granularity === "weekly") return addWeeks(d, 1).getTime();
+  return addDays(d, 1).getTime();
 }
 
 /**
  * @param {number} minMs
  * @param {number} maxMs
  * @param {"daily" | "weekly" | "monthly"} granularity
+ * @param {string} [timeZone]
  */
-export function enumerateBucketRange(minMs, maxMs, granularity) {
+export function enumerateBucketRange(minMs, maxMs, granularity, timeZone = DEFAULT_TIME_ZONE) {
   const out = [];
-  let cur = bucketStartMsForGranularity(minMs, granularity);
-  const end = bucketStartMsForGranularity(maxMs, granularity);
+  let cur = bucketStartMsForGranularity(minMs, granularity, timeZone);
+  const end = bucketStartMsForGranularity(maxMs, granularity, timeZone);
   while (cur <= end) {
     out.push(cur);
-    cur = nextBucketStartMs(cur, granularity);
+    cur = nextBucketStartMs(cur, granularity, timeZone);
   }
   return out;
 }
